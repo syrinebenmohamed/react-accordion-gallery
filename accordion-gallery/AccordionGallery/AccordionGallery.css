@@ -1,0 +1,392 @@
+/* =====================================================================
+   AccordionGallery
+   Every visual setting is a CSS variable: override them on .ag or on a
+   className you pass to the component.
+   ===================================================================== */
+.ag {
+  --ag-height: 460px;              /* row height (desktop) */
+  --ag-gap: 10px;                  /* space between panels */
+  --ag-radius: 20px;
+  --ag-pad: clamp(18px, 2vw, 26px);
+  --ag-duration: 0.75s;            /* open / close speed */
+  --ag-ease: cubic-bezier(0.22, 0.9, 0.3, 1);
+  --ag-accent: #fff;               /* progress bar + focus ring */
+  --ag-link-hover: #f6c4c0;
+  --ag-row-h: 68px;                /* collapsed row height (narrow layout) */
+  --ag-open-h: clamp(380px, 118cqw, 470px); /* open row height (narrow layout) */
+
+  /* Width of the open panel. Images and text are laid out at this width so
+     they never squash or reflow while a panel opens or closes. */
+  --ag-open-w: calc((100cqw - (var(--ag-count) - 1) * var(--ag-gap)) * var(--ag-ratio));
+
+  container: ag / inline-size;
+  color: #fff;
+}
+.ag,
+.ag *,
+.ag *::before,
+.ag *::after {
+  box-sizing: border-box;
+}
+
+.ag-list {
+  display: flex;
+  gap: var(--ag-gap);
+  height: var(--ag-height);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- Panel ---------- */
+.ag-panel {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--ag-radius);
+  background: var(--ag-overlay);
+  isolation: isolate;
+  transition: flex-grow var(--ag-duration) var(--ag-ease);
+}
+.ag-panel.is-active {
+  flex-grow: var(--ag-grow);
+}
+.ag-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  pointer-events: none;
+  transition: box-shadow 0.4s ease;
+}
+.ag-panel.is-active::after {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+
+/* ---------- Image ---------- */
+.ag-media {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: max(100%, var(--ag-open-w));
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  translate: -50% 0;
+  scale: 1.06;
+  filter: grayscale(1) brightness(0.7);
+  transition: filter 0.5s ease, scale 1.2s var(--ag-ease);
+  pointer-events: none;
+  user-select: none;
+}
+.ag-panel.is-active .ag-media {
+  filter: saturate(0.92);
+  scale: 1;
+}
+@media (hover: hover) {
+  .ag-panel:not(.is-active):hover .ag-media {
+    filter: grayscale(0.55) brightness(0.86);
+  }
+}
+
+/* ---------- Overlay (two layers so the change cross-fades) ---------- */
+.ag-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.ag-shade::before,
+.ag-shade::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.5s ease;
+}
+.ag-shade::before {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ag-overlay) 72%, transparent) 0%,
+    color-mix(in srgb, var(--ag-overlay) 22%, transparent) 30%,
+    color-mix(in srgb, var(--ag-overlay) 28%, transparent) 55%,
+    color-mix(in srgb, var(--ag-overlay) 90%, transparent) 100%
+  );
+}
+.ag-shade::after {
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ag-overlay) 88%, transparent) 0%,
+    color-mix(in srgb, var(--ag-overlay) 55%, transparent) 20%,
+    color-mix(in srgb, var(--ag-overlay) 6%, transparent) 40%,
+    color-mix(in srgb, var(--ag-overlay) 72%, transparent) 66%,
+    color-mix(in srgb, var(--ag-overlay) 94%, transparent) 100%
+  );
+}
+.ag-panel.is-active .ag-shade::before { opacity: 0; }
+.ag-panel.is-active .ag-shade::after { opacity: 1; }
+
+/* ---------- Heading + trigger: the whole panel is one button ---------- */
+.ag-heading {
+  margin: 0;
+  font: inherit;
+}
+.ag-trigger {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ag-panel.is-active .ag-trigger { cursor: default; }
+.ag-trigger:focus { outline: none; }
+.ag-trigger:focus-visible {
+  outline: 2px solid var(--ag-accent);
+  outline-offset: -4px;
+}
+
+/* ---------- Collapsed tab: number + vertical label ---------- */
+.ag-tab {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--ag-pad) 0;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.35s ease 0.32s;
+}
+.ag-panel.is-active .ag-tab {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.ag-num {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.62);
+  font-variant-numeric: tabular-nums;
+}
+.ag-tab-label {
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+  font-size: clamp(17px, 1.45vw, 21px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.86);
+  transition: color 0.3s ease;
+}
+.ag-panel:hover .ag-tab-label { color: #fff; }
+.ag-plus { display: none; }
+
+/* ---------- Open content ---------- */
+.ag-content {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  width: var(--ag-open-w);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  padding: var(--ag-pad);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 10px;
+  transition: opacity 0.2s ease, translate 0.2s ease, visibility 0s linear 0.2s;
+}
+.ag-panel.is-active .ag-content {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+  transition: opacity 0.45s ease 0.3s, translate 0.6s var(--ag-ease) 0.3s, visibility 0s;
+}
+.ag-eyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e9e8ec;
+}
+.ag-title {
+  margin: 8px 0 0;
+  font-size: clamp(26px, 2.5vw, 34px);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.ag-body { max-width: 46ch; }
+.ag-desc {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #fff;
+  text-wrap: pretty;
+}
+.ag-link {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 4px;
+  color: #fff;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+.ag-link:hover { color: var(--ag-link-hover); }
+.ag-link:focus-visible {
+  outline: 2px solid var(--ag-accent);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+.ag-ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ag-link .ag-ic { transition: translate 0.2s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.ag-link:hover .ag-ic { translate: 2px -2px; }
+
+/* ---------- Autoplay progress ---------- */
+.ag-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+.ag-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--ag-accent);
+  transform-origin: 0 50%;
+  scale: 0 1;
+  animation: ag-progress linear forwards;
+}
+@keyframes ag-progress {
+  from { scale: 0 1; }
+  to { scale: 1 1; }
+}
+
+.ag-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* =====================================================================
+   Narrow containers: vertical accordion
+   ===================================================================== */
+@container ag (max-width: 640px) {
+  .ag-list {
+    flex-direction: column;
+    height: auto;
+  }
+  .ag-panel,
+  .ag-panel.is-active {
+    flex: none;
+    height: var(--ag-row-h);
+    transition: height var(--ag-duration) var(--ag-ease);
+  }
+  .ag-panel.is-active { height: var(--ag-open-h); }
+
+  .ag-media {
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: var(--ag-open-h);
+    translate: 0 -50%;
+  }
+  .ag-shade::before {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ag-overlay) 86%, transparent) 0%,
+      color-mix(in srgb, var(--ag-overlay) 55%, transparent) 55%,
+      color-mix(in srgb, var(--ag-overlay) 35%, transparent) 100%
+    );
+  }
+  .ag-tab {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 0 14px 0 18px;
+  }
+  .ag-tab-label {
+    writing-mode: horizontal-tb;
+    rotate: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 19px;
+  }
+  .ag-plus {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+  }
+  .ag-content {
+    right: 0;
+    bottom: auto;
+    width: auto;
+    height: var(--ag-open-h);
+  }
+  .ag-title { font-size: 28px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-panel,
+  .ag-media,
+  .ag-shade::before,
+  .ag-shade::after,
+  .ag-tab,
+  .ag-content,
+  .ag-panel.is-active .ag-tab,
+  .ag-panel.is-active .ag-content {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+  .ag-media,
+  .ag-panel.is-active .ag-media { scale: 1; }
+}
